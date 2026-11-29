@@ -17,7 +17,10 @@ const profileFields = [['keywords','關鍵字'],['courses','科系（技高科�
 const stages = ['科別圖鑑','守關挑戰','最後反思｜成果卡'];
 const key = (g, s) => 'hunt_' + g + '_' + s;
 const milestones = data.flatMap((_,g) => stages.map((_,s) => key(g,s)));
-const bossSprite = (group, classes = '') => `<img class="boss-sprite ${classes}" src="art/boss-${group}.webp" alt="" width="240" height="240">`;
+const bossSprite = (group, classes = '') => `<picture class="boss-picture">
+  ${classes.includes('defeated') ? '' : `<source srcset="art/boss-${group}.gif" media="(prefers-reduced-motion: no-preference)">`}
+  <img class="boss-sprite ${classes}" src="art/boss-${group}.webp" alt="" width="240" height="240">
+</picture>`;
 let role = '', cls = '', seat = 0, demo = false, uid = '', locks = {}, records = {}, mine = {};
 let session, listeners = [], screen = 'home', active = -1, feedback = '', busy = false, fight = false;
 let connected = null;
@@ -368,14 +371,10 @@ function group() {
         <span><strong>${course[0]}</strong><span class="course-topic">${course[1]}</span></span>
       </summary>
       <div class="motion-player">
+        <button type="button" data-play-motion="${imageOffset + n}" aria-pressed="false">播放實作 GIF</button>
         <div class="motion-scene" hidden>
-          <img src="art/courses/${imageOffset + n}.webp" alt="" width="225" height="188" loading="lazy">
-          <span class="motion-sweep" aria-hidden="true"></span>
+          <img alt="${esc(course[0])}逐格操作動畫">
         </div>
-        <div class="row"><button type="button" data-play-motion>播放實作動畫</button></div>
-        <ol class="motion-steps" aria-label="實作步驟">
-          ${courseMotionSteps[g][n].split('／').map(step => `<li>${esc(step)}</li>`).join('')}
-        </ol>
       </div><div class="course-evidence">
         <p><b>實作情境</b>　${activity}</p>
         <p><b>練習能力</b>　${training}</p>
@@ -407,31 +406,26 @@ function group() {
   root.querySelectorAll('[data-play-motion]').forEach(button => {
     const player = button.closest('.motion-player');
     const scene = player.querySelector('.motion-scene');
+    const image = scene.querySelector('img');
     const details = player.closest('details');
-    button.onclick = () => {
-      if (player.classList.contains('playing')) {
-        player.classList.remove('playing');
-        button.textContent = '重播實作動畫';
-        return;
-      }
-      scene.hidden = false;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        button.textContent = '查看實作步驟';
-        return;
-      }
-      player.classList.add('playing');
-      button.textContent = '停止動畫';
-    };
-    player.querySelector('.motion-sweep').addEventListener('animationend', event => {
-      if (event.animationName !== 'course-motion-sweep') return;
-      player.classList.remove('playing');
-      button.textContent = '重播實作動畫';
-    });
-    details.addEventListener('toggle', () => {
-      if (details.open) return;
-      player.classList.remove('playing');
+    const stopMotion = () => {
+      image.removeAttribute('src');
       scene.hidden = true;
-      button.textContent = '播放實作動畫';
+      button.setAttribute('aria-pressed','false');
+      button.textContent = '播放實作 GIF';
+    };
+    button.onclick = () => {
+      if (!scene.hidden) return stopMotion();
+      scene.hidden = false;
+      image.src = 'art/courses/' + button.dataset.playMotion + '.gif';
+      button.setAttribute('aria-pressed','true');
+      button.textContent = '停止播放 GIF';
+    };
+    details.addEventListener('toggle', () => { if (!details.open) stopMotion(); });
+    image.addEventListener('error', () => {
+      if (scene.hidden) return;
+      stopMotion();
+      button.textContent = 'GIF 載入失敗，重試';
     });
   });
   bind('back', () => render('map'));
